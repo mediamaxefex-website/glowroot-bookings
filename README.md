@@ -1,2 +1,3 @@
 # Glowroot Bookings
-Booking app for Glowroot Wellness. Deployment in progress.
+Booking app for Glo
+wroot Wellness. Deployment in progress.
