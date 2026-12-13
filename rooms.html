@@ -7,6 +7,7 @@ header{padding:32px 12px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-
 <header><small>GLOWROOT · THEKKADY</small><h1>Rooms &amp; Homestays</h1><a href="index.html">Spa &amp; Ayurveda</a></header>
 <main><form id="stay"><h2>Choose your stay</h2>
 <div class="pair"><button class="place" type="button" aria-pressed="true">Orchid Homestay</button><button class="place" type="button" aria-pressed="false">888 Thekkady</button></div>
+<p id="visit" hidden><a href="https://888thekkady.co.in/" target="_blank" rel="noopener noreferrer">Visit 888 Thekkady · 888thekkady.co.in ↗</a></p>
 <label>Room type<select id="unit" required></select></label><img id="photo" hidden alt="" referrerpolicy="no-referrer"><p id="info"></p>
 <div class="pair fields"><label>Check-in<input id="arrival" type="date" required></label><label>Check-out<input id="departure" type="date" required></label>
 <label>Rooms<input id="rooms" type="number" min="1" max="50" value="1" required></label>
@@ -27,6 +28,7 @@ const current=()=>units.find(x=>x.id===$('unit').value);
 const iso=t=>new Date(t).toISOString().slice(0,10);
 $('arrival').min=iso(Date.now()+19800000);
 function choose(btn){
+ $('visit').hidden=btn.textContent!=='888 Thekkady';
   places.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
   $('unit').replaceChildren(...units.filter(x=>x.property===btn.textContent).map(x=>new Option(x.category,x.id)));
   describe();
