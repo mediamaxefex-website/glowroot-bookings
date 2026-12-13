@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rooms & Homestays | Glowroot</title><link rel="stylesheet" href="style.css">
+<style>
+header{padding:32px 12px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:0}h1{font-size:clamp(32px,6vw,58px)}header a{color:white}small{letter-spacing:.2em}form{max-width:none;margin:0;padding:clamp(14px,4vw,34px)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{margin:8px 0}input,select{min-width:0;max-width:100%}button{font:inherit}.place{background:#f7f4eb;color:#143c30;border:2px solid transparent;padding:18px 6px;font:clamp(17px,3vw,24px) Georgia}.place[aria-pressed=true]{background:#143c30;color:#ffebbb;border-color:#bc994d}img{width:100%;max-height:350px;object-fit:cover;border-radius:12px}#send{width:100%}#selection{margin:16px 0}#status{overflow-wrap:anywhere} @media(max-width:420px){.fields{grid-template-columns:1fr;gap:0}}
+</style></head><body>
+<header><small>GLOWROOT · THEKKADY</small><h1>Rooms &amp; Homestays</h1><a href="index.html">Spa &amp; Ayurveda</a></header>
+<main><form id="stay"><h2>Choose your stay</h2>
+<div class="pair"><button class="place" type="button" aria-pressed="true">Orchid Homestay</button><button class="place" type="button" aria-pressed="false">888 Thekkady</button></div>
+<label>Room type<select id="unit" required></select></label><img id="photo" hidden alt="" referrerpolicy="no-referrer"><p id="info"></p>
+<div class="pair fields"><label>Check-in<input id="arrival" type="date" required></label><label>Check-out<input id="departure" type="date" required></label>
+<label>Rooms<input id="rooms" type="number" min="1" max="50" value="1" required></label>
+<label>Adults<input id="adults" type="number" min="1" max="150" value="2" required></label>
+<label>Children<input id="children" type="number" min="0" max="150" value="0" required></label></div>
+<div id="selection" aria-live="polite">Loading room options…</div>
+<h2>Guest details</h2><div class="pair fields"><label>Full name<input id="guest" autocomplete="name" maxlength="100" required></label><label>WhatsApp number<input id="phone" type="tel" autocomplete="tel" placeholder="+91 …" maxlength="22" required></label></div>
+<p>Use 10 digits for India or include + and the country code. Your booking is pending until the property confirms your dates and price.</p>
+<label><input type="checkbox" required> I agree to share these details with the property for this booking.</label>
+<button id="send" disabled>Request booking</button><p id="status" role="status"></p></form>
+<p><a href="admin.html">Owner login</a></p></main>
+<script type="module">
+import {URL,KEY} from './config.js';
+const $=id=>document.getElementById(id), headers={apikey:KEY,'Content-Type':'application/json'};
+const places=[...document.querySelectorAll('.place')];
+let units=[],version=0,busy=false;
+const current=()=>units.find(x=>x.id===$('unit').value);
+const iso=t=>new Date(t).toISOString().slice(0,10);
+$('arrival').min=iso(Date.now()+19800000);
+function choose(btn){
+  places.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  $('unit').replaceChildren(...units.filter(x=>x.property===btn.textContent).map(x=>new Option(x.category,x.id)));
+  describe();
+}
+function describe(){
+ const x=current();if(!x)return;
+ $('info').textContent=[x.details,x.rate?'₹'+x.rate+' per room per night':'Rate on request'].filter(Boolean).join(' · ');
+ $('photo').hidden=!x.photo;
+ if(x.photo){$('photo').alt=x.property+' · '+x.category;$('photo').src=x.photo}
+ quote();
+}
+$('photo').onerror=()=>$('photo').hidden=true;
+function dates(){return {u:$('unit').value,a:$('arrival').value,d:$('departure').value}}
+async function quote(){
+ const seq=++version,x=current(),{u,a,d}=dates(),n=(Date.parse(d)-Date.parse(a))/86400000,k=+$('rooms').value;
+ const note=$('selection');$('send').disabled=true;
+ if(a){$('departure').min=iso(Date.parse(a)+86400000);$('departure').max=iso(Date.parse(a)+90*86400000)}
+ if(!x||!(n>=1&&n<=90)||a<$('arrival').min||!Number.isInteger(k)||k<1||k>50){note.textContent='Choose valid dates for 1–90 nights and the number of rooms.';return}
+ note.textContent='Checking availability…';
+ try{
+ let free=null;if(x.capacity!=null){const res=await fetch(URL+'/rest/v1/rpc/stay_free',{method:'POST',headers,body:JSON.stringify({u,a,d})});
+ if(!res.ok)throw Error();free=await res.json()}if(seq!==version)return;
+ const ok=free==null||free>=k;
+ note.textContent=n+' night(s) · '+k+' room(s) · '+(free==null?'Availability on request':Math.max(0,free)+' available')+' · '+(ok?(x.rate?'Estimated total ₹'+(n*k*x.rate).toLocaleString('en-IN'):'Price on request'):'Choose fewer rooms or different dates');
+ $('send').disabled=!ok||busy;
+ }catch{if(seq===version)note.textContent='Unable to check availability. Please refresh.'}
+}
+places.forEach(b=>b.onclick=()=>choose(b));$('unit').onchange=describe;
+for(const id of ['arrival','departure','rooms'])$(id).onchange=quote;
+$('stay').onsubmit=async e=>{
+ e.preventDefault();if(busy||!current())return;
+ const msg=$('status'),phone=whatsappNumber($('phone').value),guest=$('guest').value.trim();
+ if(!phone||!guest){msg.textContent='Check the guest name and WhatsApp number.';return}
+ const {u,a,d}=dates(),x=current();
+ busy=true;$('send').disabled=true;msg.textContent='Sending request…';
+ try{
+ const res=await fetch(URL+'/rest/v1/stay_requests',{method:'POST',headers,body:JSON.stringify({unit:u,arrival:a,departure:d,rooms:+$('rooms').value,adults:+$('adults').value,children:+$('children').value,guest,phone:'+'+phone,rate:x.rate})});
+ if(!res.ok)throw Error();
+ $('stay').replaceChildren(msg);msg.textContent='Request received · '+x.property+' · '+a+' to '+d+'. Awaiting confirmation. Thank you!';
+ }catch{busy=false;msg.textContent='Could not verify the request. Check with the property before retrying.';quote()}
+};
+
+function whatsappNumber(value) {
+  const n=String(value||"").replace(/[\s()-]/g,"");
+  if (/^\+[1-9]\d{7,14}$/.test(n)) return n.slice(1);
+  if (/^0091[6-9]\d{9}$/.test(n)) return n.slice(2);
+  if (/^91[6-9]\d{9}$/.test(n)) return n;
+  if (/^0?[6-9]\d{9}$/.test(n)) return "91"+n.slice(-10);
+  return "";
+}
+
+try{const res=await fetch(URL+'/rest/v1/stay_units?select=*&order=property,category',{headers});if(!res.ok)throw Error();units=await res.json();choose(places[0])}catch{$('selection').textContent='Unable to load rooms. Please refresh.'}
+</script></body></html>
